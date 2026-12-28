@@ -21,8 +21,6 @@ distinguish the existing resources from the planned services.
 
 ## Solution architecture (target)
 
-![Target AWS architecture](architecture/target-architecture.png)
-
 **Target design, not yet deployed:** traffic reaches the application using
 Route 53, CloudFront and a public ALB across two Availability Zones. AWS WAF
 protects the ALB. The ALB forwards requests to EC2 targets in private
@@ -42,8 +40,6 @@ certificate. The design routes the primary user domain through CloudFront,
 with the ALB as its origin.
 
 ## Current implementation
-
-![Deployed AWS network architecture](architecture/deployed-network.png)
 
 The initial Terraform deployment completed successfully on 17 December 2026,
 creating **19 Terraform-managed resources** with no changes or deletions.
