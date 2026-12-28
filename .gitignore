@@ -1,0 +1,23 @@
+# Terraform generated data / secrets
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+backend.hcl
+# Credentials and local settings
+.aws/
+.env
+.env.*
+*.pem
+*.key
+.terraformrc
+terraform.rc
+.vscode/
+# Application dependencies
+__pycache__/
+.venv/
