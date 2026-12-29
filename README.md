@@ -5,7 +5,7 @@
 **AWS Region:** Stockholm (`eu-north-1`)  
 **Infrastructure as Code:** Terraform  
 **Status:** Core infrastructure deployed and validated; Terraform CI passing  
-**Last verification:** 29 December 2026
+**Last verification:** 28 December 2026
 
 [![Terraform validation](https://github.com/AIB-DevSecOps/aws-saa-scalable-webapp/actions/workflows/terraform.yml/badge.svg)](https://github.com/AIB-DevSecOps/aws-saa-scalable-webapp/actions/workflows/terraform.yml)
 
@@ -64,8 +64,6 @@ Four explicitly managed route tables and the automatically created main route ta
 | Route 53 | Custom domain, alias records and DNS health checks are not deployed in this lab |
 
 ## 4. Deployment validation
-
-The following results were observed on **29 December 2026**.
 
 | Verification | Result |
 |---|---|
