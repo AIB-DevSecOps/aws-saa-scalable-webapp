@@ -12,7 +12,7 @@ The core three-tier application was deployed and verified on 29 December 2026. T
 
 ## Solution architecture — deployed lab
 
-![AIB deployed AWS architecture]()
+![AIB deployed AWS architecture](deployed-architecture.png)
 
 Internet users access a CloudFront distribution over HTTPS. Its origin is the public AIB Application Load Balancer in two Availability Zones. A regional AWS WAF Web ACL is associated with that ALB. The load balancer forwards HTTP requests to private EC2 instances through a target group on port 8080. The EC2 instances are managed by an Auto Scaling Group and communicate with an isolated, encrypted RDS PostgreSQL Multi-AZ instance. Secrets Manager manages the RDS master credential. Infrastructure code is version-controlled; Terraform state is stored in a secured, versioned S3 backend with native locking.
 
