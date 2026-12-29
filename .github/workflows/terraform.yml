@@ -1,0 +1,22 @@
+name: Terraform validation
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize without cloud backend
+        run: terraform init -backend=false -lockfile=readonly
+      - name: Validate configuration
+        run: terraform validate
+      - name: Validate Python syntax
+        run: python3 -m py_compile app.py
