@@ -1,188 +1,164 @@
-# Scalable Web Application on AWS
+# AIB | Scalable Web Application on AWS
 
-**AWS Solutions Architect – Associate | Manara Graduation Project | Project 1**
+**AWS Solutions Architect – Associate | Manara Graduation Project | Project 1**  
+**Author:** Anas Iben Ayad (AIB)  
+**Deployment region:** Stockholm — eu-north-1  
+**Implementation:** Terraform, AWS CLI, GitHub  
+**Verification date:** 29 December 2026
 
-**Author:** Anas Iben Ayad  
-**Region:** Stockholm (`eu-north-1`)  
-**Status:** Work in progress — network foundation deployed and verified.
+[Live HTTPS demonstration](https://db239qxqxsv3e.cloudfront.net) · [Health check](https://db239qxqxsv3e.cloudfront.net/health) · [Database connectivity test](https://db239qxqxsv3e.cloudfront.net/db)
 
-## Overview
+The core three-tier application was deployed and verified on 29 December 2026. The demo may be taken offline after assessment to control AWS costs.
 
-This project designs a highly available, secure and scalable web application
-on AWS. Infrastructure is provisioned with Terraform and maintained using
-version-controlled Infrastructure as Code. The application tier is designed
-to run on EC2 instances behind an Application Load Balancer (ALB), with
-an Auto Scaling Group and an isolated PostgreSQL Multi-AZ database.
+## Solution architecture — deployed lab
 
-The project is being implemented incrementally. This initial submission
-contains the actual, deployed network foundation, the target architecture
-and a roadmap for the remaining components. The illustrations explicitly
-distinguish the existing resources from the planned services.
+![AIB deployed AWS architecture](deployed-architecture.png)
 
-## Solution architecture (target)
+Internet users access a CloudFront distribution over HTTPS. Its origin is the public AIB Application Load Balancer in two Availability Zones. A regional AWS WAF Web ACL is associated with that ALB. The load balancer forwards HTTP requests to private EC2 instances through a target group on port 8080. The EC2 instances are managed by an Auto Scaling Group and communicate with an isolated, encrypted RDS PostgreSQL Multi-AZ instance. Secrets Manager manages the RDS master credential. Infrastructure code is version-controlled; Terraform state is stored in a secured, versioned S3 backend with native locking.
 
-**Target design, not yet deployed:** traffic reaches the application using
-Route 53, CloudFront and a public ALB across two Availability Zones. AWS WAF
-protects the ALB. The ALB forwards requests to EC2 targets in private
-application subnets. An Auto Scaling Group maintains capacity and adjusts
-it as demand changes. The database is isolated from inbound Internet access;
-RDS Multi-AZ provides a primary and a standby for failover, not a read replica.
-NAT gateways provide outbound connectivity for the private application tier.
-SSM provides instance administration without public SSH. CloudWatch and SNS
-provide monitoring and alerting. A private, versioned S3 backend with native
-state locking is planned for Terraform state storage.
+## Requirements and implementation
 
-The resilient target uses one NAT gateway per Availability Zone. For short
-lab tests, a single NAT gateway may be used to reduce cost; this introduces
-an AZ dependency and is not equivalent to the production-grade design.
-Route 53 and TLS configuration will depend on availability of a domain and
-certificate. The design routes the primary user domain through CloudFront,
-with the ALB as its origin.
+| Area | Implementation | Verification |
+|---|---|---|
+| VPC and subnet routing | VPC across 2 AZs, 6 subnets, IGW, route tables | Deployed; network initially had 19 managed resources |
+| NAT egress | One NAT gateway and Elastic IP, shared by both private application subnets | Deployed |
+| Security | ALB SG permits HTTP, application SG accepts only ALB on 8080, database SG accepts only app SG on 5432 | Deployed; default VPC NACL retained |
+| Compute | Amazon Linux 2023, EC2 t3.micro; private IP only; IMDSv2; encrypted EBS | Two healthy targets confirmed |
+| Availability and scaling | ASG min 2, desired 2, max 3; CPU target tracking at 50%; rolling launch template refresh | Policy created; two AZs verified; load-triggered scaling not yet tested |
+| ALB | Internet-facing ALB across 2 public subnets; health endpoint /health | HTTP 200 verified |
+| RDS | PostgreSQL, db.t4g.micro, 20 GB encrypted storage, Multi-AZ, private subnets | Available, Multi-AZ true, public false; database query verified |
+| Secrets Manager | RDS-managed master secret; EC2 role limited to lab database secret | Application SELECT 1 succeeded |
+| CloudFront | HTTPS viewer connection, static CSS cache behavior, no-cache dynamic behavior | Distribution Deployed; /health and /db verified over HTTPS |
+| WAF | Regional Web ACL and AWS managed common rule group | Association to ALB verified |
+| CloudWatch / SNS | Two alarms and SNS alert topic; dashboard definition separately included | Alarms/topic deployed; dashboard and actual email notification require verification |
+| SSM | EC2 role with AmazonSSMManagedInstanceCore | Role deployed; interactive access test not recorded yet |
+| Route 53 | Custom domain / alias and DNS health checks | Not deployed; requires an owned domain and DNS setup |
+| Terraform S3 backend | Private bucket, versioning, AES256 encryption, native state locking | Migration verified: same 19 network resources and no drift |
 
-## Current implementation
+## Network design
 
-The initial Terraform deployment completed successfully on 17 December 2026,
-creating **19 Terraform-managed resources** with no changes or deletions.
-The AWS console resource map confirmed the expected network topology.
+| Tier | AZ A | AZ B | Routing |
+|---|---|---|---|
+| Public | 10.0.1.0/24 | 10.0.2.0/24 | Internet Gateway; public ALB, NAT in AZ A |
+| Private application | 10.0.11.0/24 | 10.0.12.0/24 | NAT gateway outbound |
+| Private database | 10.0.21.0/24 | 10.0.22.0/24 | VPC local routes only |
 
-| Resource | Quantity | Status |
-| --- | ---: | --- |
-| VPC | 1 | Deployed |
-| Public subnets | 2 | Deployed |
-| Private application subnets | 2 | Deployed |
-| Private database subnets | 2 | Deployed |
-| Internet Gateway | 1 | Deployed |
-| Custom route tables | 4 | Deployed |
-| Internet default route | 1 | Deployed |
-| Subnet route table associations | 6 | Deployed |
-| **Terraform-managed total** | **19** | **Verified** |
+VPC CIDR: 10.0.0.0/16. DNS support and hostnames enabled. Application instances do not have public IPv4 addresses. No public SSH or PostgreSQL ingress is configured.
 
-The AWS-created main route table is additional to the four custom route
-tables. It is not counted as a Terraform-managed resource here.
+## Application and proof of function
 
-### Network addressing
+The Python demo is intentionally small and stores no user data. It displays the serving EC2 hostname and provides a health check and a read-only database connectivity test.
 
-| Tier | AZ A (`eu-north-1a`) | AZ B (`eu-north-1b`) | Routing |
-| --- | --- | --- | --- |
-| Public | `10.0.1.0/24` | `10.0.2.0/24` | Internet Gateway |
-| Application | `10.0.11.0/24` | `10.0.12.0/24` | Local only for now; NAT planned |
-| Database | `10.0.21.0/24` | `10.0.22.0/24` | Local only |
+```bash
+curl -fsS https://db239qxqxsv3e.cloudfront.net/health
+# {"status":"healthy"}
 
-VPC CIDR: `10.0.0.0/16`. DNS support and DNS hostnames are enabled. All
-subnets disable automatic public IP assignment. Public subnets are defined
-by their route to the Internet Gateway, not by an automatically assigned IP.
-No NAT gateway or public-facing application is currently deployed.
+curl -fsS https://db239qxqxsv3e.cloudfront.net/db
+# {"database": "connected", "query": "SELECT 1"}
+```
 
-## Repository structure
+These responses were observed after the CloudFront distribution reached Deployed on 29 December 2026. The ALB was renamed to aib-saa-alb, then the instances were refreshed to launch template version 2 to deploy the AIB branding and database configuration. Both instances were confirmed InService and Healthy in separate AZs.
+
+See [deployment evidence](deployment-validation.md) for redacted results and remaining operational checks.
+
+## Repository layout
+
+The repository uses a flat Terraform root:
 
 ```text
 .
 ├── README.md
+├── deployed-architecture.png
+├── deployment-validation.md
+├── MANARA-DEPLOYMENT.md
 ├── .gitignore
-├── architecture/
-│   ├── deployed-network.png
-│   └── target-architecture.png
-├── evidence/
-│   └── network-deployment.md
-└── terraform/
-    ├── README.md
-    ├── .terraform.lock.hcl
-    ├── providers.tf
-    ├── variables.tf
-    ├── vpc.tf
-    └── outputs.tf
+├── .terraform.lock.hcl
+├── providers.tf
+├── variables.tf
+├── vpc.tf
+├── outputs.tf
+├── backend.tf
+├── lab-options.tf
+├── web.tf
+├── database.tf
+├── edge.tf
+├── monitoring.tf
+├── dashboard.tf
+├── app.py
+├── user-data.sh.tftpl
+└── .github/workflows/terraform.yml
 ```
 
-## How to reproduce the network foundation
+The dashboard and GitHub Actions validation workflow are provided as additional code; confirm their deployment/run before claiming them as verified.
 
-Prerequisites: an authorized AWS account with permissions to manage the
-network resources, Terraform >= 1.10 and < 2.0, AWS CLI and Git.
-Use a dedicated sandbox or personal account. Prefer temporary credentials.
+## Reproduce the deployment
+
+Use a dedicated authorized AWS sandbox. Terraform 1.17.3 and AWS provider 6.75.0 were used for the verified deployment. The dependency lock file pins the provider. Authenticate with short-lived AWS credentials, verify the account and configure the region.
 
 ```bash
-cd terraform
-# Set the name of your own configured AWS CLI profile.
-export AWS_PROFILE=your-lab-profile
-aws sts get-caller-identity
-
-# Enter your independently verified authorized AWS account ID.
-read -rp "AWS Account ID: " TF_VAR_expected_account_id
+export AWS_REGION=eu-north-1
+export AWS_DEFAULT_REGION=eu-north-1
+read -rp "Authorized AWS account ID: " TF_VAR_expected_account_id
 export TF_VAR_expected_account_id
-export AWS_EC2_METADATA_DISABLED=true
-
-terraform init
-terraform fmt -check -recursive
-terraform validate
-terraform plan -out=tfplan
-# Review the plan before applying!
-terraform apply tfplan
-terraform output
-terraform state list
+aws sts get-caller-identity
 ```
 
-A fresh, empty state should plan 19 additions. The code contains an account
-allow-list guard to reduce accidental deployments to the wrong account.
-The existing deployment already has a state file; do not apply this
-repository with a new empty state against that deployment.
+Bootstrap a dedicated S3 state bucket separately (block public access, versioning, SSE-S3). Create an ignored local backend.hcl with the correct bucket, key, region, account allow-list, encrypt = true and use_lockfile = true. **Never use an empty state for an existing deployment.** For migration, back up the state outside the repository first and use terraform init -migrate-state only once.
 
-Only the network foundation is implemented. Do not expect a live application
-URL until the application and load balancing milestones are complete.
+For the deployed lab, the local ignored lab.auto.tfvars contains:
 
-### Validation performed
+```hcl
+enable_database   = true
+enable_edge       = true
+nat_per_az        = false
+rds_multi_az      = true
+db_instance_class = "db.t4g.micro"
+```
 
-- [x] Terraform initialization and AWS provider installation.
-- [x] Terraform formatting and configuration validation.
-- [x] Plan generated: 19 additions, zero changes and zero deletions.
-- [x] Successful apply: 19 additions.
-- [x] AWS VPC console resource map inspected.
-- [ ] Application endpoint, scaling, failover and security tests (future work).
+The optional alert_email variable allows an SNS email subscription; use an address you own and confirm the subscription. For lower initial cost, enable the web tier first, then database, then edge as described in MANARA-DEPLOYMENT.md.
 
-See [sanitized deployment evidence](evidence/network-deployment.md).
+```bash
+terraform init -backend-config=backend.hcl
+terraform fmt -recursive
+terraform validate
+terraform plan -out=lab.tfplan
+# Review the plan, AWS account, permissions and costs before applying.
+terraform apply lab.tfplan
+terraform output
+```
 
-## Security, reliability and operational design
+Verification-only CI uses terraform init -backend=false and terraform validate; it does not deploy or require AWS credentials. Plans and state must never be published.
 
-- Network isolation: public load-balancing tier, private compute tier and
-  private database tier.
-- Security Groups: planned least-privilege access from ALB to application
-  and application to PostgreSQL; no public database or SSH ingress.
-- IAM: temporary credentials for human operators and scoped instance roles.
-- Availability: multi-AZ application placement and RDS Multi-AZ failover
-  are design objectives; they will be tested after implementation.
-- Observability: planned CloudWatch logs, metrics and alarms with SNS.
-- IaC: plan review before apply, explicit expected account ID, private
-  Terraform State, and eventually a CI/CD workflow using short-lived OIDC.
-- Cost: deploy chargeable components only for testing, monitor credits and
-  budgets, and tear down test resources when no longer needed. NAT gateways,
-  EC2, ALB, RDS and other services may be billable.
+## Operational lessons learned
 
-## Implementation roadmap
+- **Remote state migration:** an intermediary proxy produced S3 SignatureDoesNotMatch errors with Terraform although AWS CLI could read the state. CloudShell read the same S3 state and returned a no-change plan. No network resources were recreated.
+- **Auto Scaling initialization:** the new AWS-linked Auto Scaling role initially failed during instance launch. AWS retried successfully after approximately one minute. After independently verifying two healthy targets and HTTP 200, the Terraform taint marker was removed and the remaining scaling policy was applied.
+- **Database rollout:** the old application returned HTTP 503 during the rolling update. Both instances later used launch template version 2 and the database check returned HTTP 200.
 
-| Milestone | Status |
-| --- | --- |
-| AWS CLI, Terraform and Git setup | Complete |
-| VPC, IGW, route tables and six subnets | Complete |
-| Private S3 Terraform backend, versioning and native locking | Planned / next |
-| Security Groups and IAM instance role with SSM | Planned |
-| NAT egress and EC2 Launch Template | Planned |
-| ALB, target group and ASG across two AZs | Planned |
-| Sample application with PostgreSQL RDS Multi-AZ | Planned |
-| CloudFront, WAF, Route 53 and TLS | Planned |
-| CloudWatch, SNS and resiliency tests | Planned |
-| GitHub Actions, demonstration and final documentation | Planned |
+## Production improvements and limitations
 
-## Cleanup
+This is a functioning educational lab, not a fully hardened production system:
 
-Review the infrastructure and confirm the account before running
-`terraform plan -destroy`. Use the correct Terraform state and review the
-destroy plan before applying it. Do not delete the state backend before
-managed resources have been removed. Check AWS Billing afterwards.
+- One NAT gateway reduces cost but creates an AZ egress dependency. Set nat_per_az = true for independent egress paths.
+- Route 53, a custom domain and ACM are not yet provisioned. The CloudFront default certificate secures viewer traffic; CloudFront-to-ALB currently uses HTTP, and the ALB remains directly reachable. Production should enforce end-to-end TLS and restrict origin access.
+- The demo uses a read-only SQL connectivity query with the managed master secret. Production should create a separate least-privilege application DB role, add authentication and request rate limits, and avoid exposing internal hostnames.
+- The default network ACL is retained. The security groups are the primary isolation mechanism.
+- The regional WAF common rule group provides a baseline, not complete coverage of all OWASP risks. No adversarial WAF effectiveness test is claimed.
+- RDS Multi-AZ activation is verified, but a controlled failover test has not been performed. Load-driven scale-out/scale-in, cache-hit measurement, SSM session and SNS email delivery also require explicit testing.
+- Lab teardown settings skip the final RDS snapshot; production needs a deliberate retention and recovery policy.
+
+## Cost and cleanup
+
+NAT, public IPv4, ALB, EC2, EBS, RDS Multi-AZ, WAF, CloudFront, Secrets Manager and monitoring may incur charges. Check credits and actual usage in AWS Billing. Keep the demo available only as long as needed for evaluation.
+
+After assessment, with the correct account and complete remote state, review terraform plan -destroy before applying the destruction plan. Do not remove the state bucket before all managed infrastructure is removed. Review retained snapshots, EIPs and S3 storage afterwards.
 
 ## References
 
 - [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html)
-- [Amazon VPC documentation](https://docs.aws.amazon.com/vpc/)
+- [Amazon VPC](https://docs.aws.amazon.com/vpc/)
 - [Elastic Load Balancing](https://docs.aws.amazon.com/elasticloadbalancing/)
 - [Amazon EC2 Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/)
-- [Amazon RDS Multi-AZ deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html)
-- [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
+- [Amazon RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html)
+- [Amazon CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/)
 - [Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3)
