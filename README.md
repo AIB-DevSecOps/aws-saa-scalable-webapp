@@ -1,6 +1,6 @@
 # AIB | Scalable Web Application on AWS
 
-**AWS Solutions Architect – Associate | Manara Graduation Project **  
+**AWS Solutions Architect – Associate | Manara Graduation Project**  
 **Author:** Anas Iben Ayad
 **AWS Region:** Stockholm (`eu-north-1`)  
 **Infrastructure as Code:** Terraform  
