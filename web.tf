@@ -94,11 +94,11 @@ data "aws_ssm_parameter" "ami" {
 }
 
 resource "aws_lb" "web" {
-  name               = "${var.project_name}-alb"
-  internal           = false
-  load_balancer_type = "application"
-  security_groups    = [aws_security_group.alb.id]
-  subnets            = [aws_subnet.main["public-a"].id, aws_subnet.main["public-b"].id]
+  name                       = "aib-saa-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb.id]
+  subnets                    = [aws_subnet.main["public-a"].id, aws_subnet.main["public-b"].id]
   drop_invalid_header_fields = true
 }
 

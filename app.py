@@ -53,9 +53,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/":
             name = html.escape(socket.gethostname())
             body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Manara AWS lab</title><link rel="stylesheet" href="/static/style.css">
+<title>AIB AWS lab</title><link rel="stylesheet" href="/static/style.css">
 <main><h1>Scalable web application on AWS</h1>
-<p>Manara | AWS Solutions Architect Associate</p>
+<p>AWS Solutions Architect Associate | by AIB</p>
 <p>Application instance: <code>{name}</code></p>
 <p>Try <a href="/health">health check</a> or <a href="/db">database check</a>.</p>
 <p>Terraform · EC2 · Application Load Balancer · Auto Scaling</p></main></html>"""
