@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+dnf install -y python3 python3-pip
+id manara >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin manara
+install -d -m 755 /opt/manara
+printf '%s' '${app_b64}' | base64 -d > /opt/manara/app.py
+python3 -m venv /opt/manara/venv
+if [ -n '${db_secret_arn}' ]; then
+  /opt/manara/venv/bin/pip install --no-cache-dir boto3 psycopg2-binary
+  curl -fsSL --retry 3 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /opt/manara/rds-ca.pem
+fi
+cat > /etc/systemd/system/manara.service <<'UNIT'
+[Unit]
+Description=Manara training application
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=manara
+Environment=AWS_REGION=${region}
+Environment=DB_HOST=${db_host}
+Environment=DB_SECRET_ARN=${db_secret_arn}
+ExecStart=/opt/manara/venv/bin/python /opt/manara/app.py
+Restart=on-failure
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now manara.service
